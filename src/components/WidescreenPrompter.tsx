@@ -15,6 +15,7 @@ import {
   Crosshair,
 } from 'lucide-react';
 import type { PrompterSettings } from '../types';
+import { formatPrompterPunctuation } from '../utils/textFormatter';
 
 interface WidescreenPrompterProps {
   text: string;
@@ -42,11 +43,11 @@ export const WidescreenPrompter: React.FC<WidescreenPrompterProps> = ({
   const [showControls, setShowControls] = useState(true);
   const [isTtsActive, setIsTtsActive] = useState(false);
 
-  // Flatten active text into strictly a single uninterrupted line
+  // Flatten active text into strictly a single uninterrupted line with tab-spaced punctuation
   const activeRawText = isEditing ? editableDraft : text;
-  const singleLineText = (activeRawText || 'Waiting for voice prompt or AI response...')
-    .replace(/\r?\n+/g, '    ✦    ')
-    .trim();
+  const singleLineText = formatPrompterPunctuation(
+    activeRawText || 'Waiting for voice prompt or AI response...'
+  );
 
   // Helper to determine container width with safe fallback
   const getContainerWidth = useCallback(() => {
@@ -315,7 +316,7 @@ export const WidescreenPrompter: React.FC<WidescreenPrompterProps> = ({
         ) : (
           <div
             ref={trackRef}
-            className="flex whitespace-nowrap will-change-transform items-center"
+            className="flex whitespace-pre will-change-transform items-center"
             style={{
               fontFamily: settings.fontFamily,
               fontSize: `clamp(20px, ${settings.fontSize}px, 14vw)`,
@@ -498,7 +499,7 @@ export const WidescreenPrompter: React.FC<WidescreenPrompterProps> = ({
                 setIsEditing(false);
                 handleResetScroll();
               } else {
-                setEditableDraft(singleLineText);
+                setEditableDraft(activeRawText);
                 setIsEditing(true);
               }
             }}
