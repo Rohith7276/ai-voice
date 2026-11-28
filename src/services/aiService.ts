@@ -5,6 +5,9 @@
  */
 
 import { RESUME_PROFILE } from '../constants/resumeData';
+import type { ConversationTurn } from '../types';
+
+export type { ConversationTurn };
 
 export const DEFAULT_GROQ_API_KEY =
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GROQ_API_KEY) || '';
@@ -124,14 +127,52 @@ Response Guidelines for Interviewers:
    - For skills questions: give a PROPER, well-structured response covering languages, frontend frameworks, backend microservices, real-time protocols, databases, and DevOps tools.
    - For specific narrow questions: provide direct, accurate answers with relevant technical context.
 3. Tone: Confident, articulate, professional, and engineering-focused. Avoid conversational fluff or meta-announcements (never say "Sure thing!", "Here is my answer", or "As seen on my resume").
-4. Marquee Formatting: Keep the text continuous and flowing without markdown tables, bullet points, or line breaks so it scrolls naturally across the widescreen ticker.`;
+4. Marquee Formatting: Keep the text continuous and flowing without markdown tables, bullet points, or line breaks so it scrolls naturally across the widescreen ticker.
+5. Session Continuity & Context: You maintain memory of previous questions and answers within this interview session. When the interviewer asks follow-up questions (such as "Tell me more about that", "What challenges did you face there?", "Why did you choose that stack?", "How did you scale it?"), seamlessly connect your answer to the previously discussed topic, project, or experience from this session.`;
 }
 
 /**
  * Rich simulated candidate responses for offline fallback
  */
-function getSimulatedResponse(prompt: string): string {
+function getSimulatedResponse(
+  prompt: string,
+  conversationHistory: ConversationTurn[] = []
+): string {
   const p = prompt.toLowerCase();
+  const lastTurn = conversationHistory[conversationHistory.length - 1];
+  const lastContext = lastTurn
+    ? (lastTurn.prompt + ' ' + lastTurn.response).toLowerCase()
+    : '';
+
+  // Context-aware follow-up handling
+  if (
+    p.includes('challenge') ||
+    p.includes('difficult') ||
+    p.includes('hurdle') ||
+    p.includes('problem')
+  ) {
+    if (lastContext.includes('zyvora') || lastContext.includes('campaign')) {
+      return `At Zyvora Innovations, my primary engineering challenge was orchestrating high-volume async campaign batch dispatches across WhatsApp and Instagram without hitting Meta Graph API rate limits or failing on transient network blips. I overcame this by engineering a BullMQ distributed job queue backed by Redis with exponential backoff and jittered retry strategies, ensuring reliable delivery even during high-concurrency traffic bursts.`;
+    }
+    if (lastContext.includes('rapid chat') || lastContext.includes('rag')) {
+      return `In Rapid Chat, our primary engineering challenge was enabling timestamp-aware contextual retrieval over long multi-participant video meetings. To solve this, I designed a hybrid semantic chunking pipeline combined with Redis cache-aside caching for repeated vector queries, reducing end-to-end response latency by 45%.`;
+    }
+    return `One of the most significant engineering challenges I tackled was building Rapid Chat's hybrid RAG pipeline with timestamp-aware chunking and WebRTC video streaming, where balancing query latency and retrieval accuracy required architecting Redis cache-aside invalidation and optimized vector chunking.`;
+  }
+
+  if (
+    p.includes('tell me more') ||
+    p.includes('elaborate') ||
+    p.includes('what else') ||
+    p.includes('more about that')
+  ) {
+    if (lastContext.includes('zyvora')) {
+      return `Expanding on my work at Zyvora Innovations: beyond the campaign dispatch system, I also built real-time omnichannel customer support infrastructure with Socket.io, hardened the multi-tenant architecture with Redis token-bucket rate limiters, and designed AWS S3 presigned URL upload flows across 30+ production REST endpoints.`;
+    }
+    if (lastContext.includes('rapid chat') || lastContext.includes('rag')) {
+      return `Going deeper into Rapid Chat: the collaboration architecture supports 20+ concurrent WebRTC peers with Socket.io signaling. The RAG system parses live transcripts and shared documents, storing vector embeddings so team members can query past meeting decisions instantaneously during live calls.`;
+    }
+  }
 
   if (p.includes('about yourself') || p.includes('who are you') || p.includes('introduce')) {
     return `I am Rohith HP, a Software Developer based in Bangalore specializing in building AI-powered and full-stack distributed applications. I am currently pursuing my B.Tech in Computer Science and Engineering at REVA University while working as a Full Stack Developer Intern at Zyvora Innovations. In my role, I architected an asynchronous campaign dispatch pipeline using Node.js, BullMQ, and Redis to automate audience segmentation and batch messaging across WhatsApp and Instagram, alongside real-time omnichannel messaging infrastructure with Meta Graph APIs and Socket.io. On the AI front, I engineered Rapid Chat, a scalable collaboration platform featuring a hybrid RAG pipeline with timestamp-aware retrieval, WebRTC video calling, and Redis cache-aside caching that reduced API latency by 45%. I'm passionate about solving complex engineering challenges, competitive coding, and building scalable production systems.`;
@@ -161,17 +202,18 @@ function getSimulatedResponse(prompt: string): string {
 }
 
 /**
- * Stream comprehensive response representing candidate Rohith HP
+ * Stream comprehensive response representing candidate Rohith HP with session memory
  */
 export async function generateAiResponse(
   prompt: string,
-  onChunk: (currentText: string) => void
+  onChunk: (currentText: string) => void,
+  conversationHistory: ConversationTurn[] = []
 ): Promise<string> {
   const apiKey = getStoredApiKey();
   const selectedModel = getStoredModel();
 
   if (!apiKey || selectedModel === 'mock') {
-    const fullText = getSimulatedResponse(prompt);
+    const fullText = getSimulatedResponse(prompt, conversationHistory);
     const words = fullText.split(' ');
     let accumulated = '';
 
@@ -189,6 +231,22 @@ export async function generateAiResponse(
     const modelName = selectedModel || 'openai/gpt-oss-120b';
     const endpoint = 'https://api.groq.com/openai/v1/chat/completions';
 
+    // Assemble multi-turn conversation messages from the session
+    const historyMessages: { role: 'user' | 'assistant'; content: string }[] = [];
+    const recentHistory = conversationHistory.slice(-10); // Keep up to 10 recent session turns
+    for (const turn of recentHistory) {
+      if (turn.prompt?.trim() && turn.response?.trim()) {
+        historyMessages.push({ role: 'user', content: turn.prompt.trim() });
+        historyMessages.push({ role: 'assistant', content: turn.response.trim() });
+      }
+    }
+
+    const messages = [
+      { role: 'system', content: systemPrompt },
+      ...historyMessages,
+      { role: 'user', content: prompt },
+    ];
+
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
@@ -197,10 +255,7 @@ export async function generateAiResponse(
       },
       body: JSON.stringify({
         model: modelName,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: prompt },
-        ],
+        messages,
         stream: true,
         temperature: 0.5,
         max_tokens: 1500, // Generous token ceiling for comprehensive, rich interview responses
@@ -252,14 +307,14 @@ export async function generateAiResponse(
     }
 
     if (!accumulatedText.trim()) {
-      accumulatedText = getSimulatedResponse(prompt);
+      accumulatedText = getSimulatedResponse(prompt, conversationHistory);
       onChunk(accumulatedText);
     }
 
     return accumulatedText;
   } catch (err: any) {
     console.error('Groq API Error, falling back to candidate offline generator:', err);
-    const simulated = getSimulatedResponse(prompt);
+    const simulated = getSimulatedResponse(prompt, conversationHistory);
     const fallbackMessage = `[Notice: Groq API Error: ${err.message}] — ${simulated}`;
     onChunk(fallbackMessage);
     return fallbackMessage;

@@ -24,13 +24,16 @@ export const PromptHistory: React.FC<PromptHistoryProps> = ({
       <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-white/10 mb-3 sm:mb-4">
         <div className="flex items-center gap-2">
           <History className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-400" />
-          <h3 className="text-sm sm:text-base font-semibold text-white">Speech & Prompt History</h3>
+          <div>
+            <h3 className="text-sm sm:text-base font-semibold text-white">Session Memory & History</h3>
+            <span className="text-[10px] text-amber-400 font-mono">Cleared on tab exit</span>
+          </div>
         </div>
         <div className="flex items-center gap-1.5 sm:gap-2">
           {history.length > 0 && (
             <button
               onClick={onClearHistory}
-              title="Clear all history"
+              title="Clear active session history"
               className="p-1.5 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition"
             >
               <Trash2 className="w-4 h-4" />
@@ -48,9 +51,9 @@ export const PromptHistory: React.FC<PromptHistoryProps> = ({
       {history.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center p-4 sm:p-6 text-slate-500">
           <Clock className="w-8 h-8 sm:w-10 sm:h-10 mb-2 opacity-40" />
-          <p className="text-xs sm:text-sm font-medium">No previous speech queries yet</p>
+          <p className="text-xs sm:text-sm font-medium">No previous speech queries in this session</p>
           <p className="text-[11px] sm:text-xs text-slate-400 mt-1">
-            Speak into the microphone or send a query to save it to your session history.
+            Questions asked in this session are remembered by the AI for context and follow-ups. The session clears automatically when you exit or close the tab.
           </p>
         </div>
       ) : (

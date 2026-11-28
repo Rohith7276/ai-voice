@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
 import { VoiceController } from './components/VoiceController';
 import { WidescreenPrompter } from './components/WidescreenPrompter';
@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 
 const INITIAL_WELCOME_TEXT = `Rohith HP — Software Developer & AI / Full-Stack Engineer  ✦  Ask me about my experience at Zyvora Innovations, Rapid Chat RAG architecture, tech stack, or hackathons  ✦  Press Record to speak!`;
+
+const SESSION_HISTORY_KEY = 'ai_voice_session_history';
 
 export function App() {
   // Prompter custom styling settings
@@ -42,21 +44,34 @@ export function App() {
   const [isLoadingAi, setIsLoadingAi] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
 
-  // History
+  // Session-scoped history (automatically cleared when the tab is closed/exited)
   const [history, setHistory] = useState<AiMessage[]>(() => {
-    const saved = localStorage.getItem('ai_voice_history');
-    if (saved) {
-      try {
+    if (typeof window === 'undefined') return [];
+    // Clear persistent history from legacy versions so old chats do not persist
+    try {
+      localStorage.removeItem('ai_voice_history');
+    } catch {}
+
+    try {
+      const saved = sessionStorage.getItem(SESSION_HISTORY_KEY);
+      if (saved) {
         return JSON.parse(saved);
-      } catch {
-        return [];
       }
+    } catch {
+      return [];
     }
     return [];
   });
 
+  const historyRef = useRef<AiMessage[]>(history);
+
   useEffect(() => {
-    localStorage.setItem('ai_voice_history', JSON.stringify(history));
+    historyRef.current = history;
+    try {
+      sessionStorage.setItem(SESSION_HISTORY_KEY, JSON.stringify(history));
+    } catch (err) {
+      console.error('Failed to sync session history:', err);
+    }
   }, [history]);
 
   // Modal / drawer state
@@ -64,7 +79,7 @@ export function App() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [, setApiKeyVersion] = useState(0);
 
-  // Submit voice/text to AI
+  // Submit voice/text to AI with multi-turn session memory
   const handleQueryAi = useCallback(
     async (promptText: string) => {
       if (!promptText.trim()) return;
@@ -75,11 +90,23 @@ export function App() {
       setPrompterText('Rohith HP is answering...');
 
       try {
-        const fullResponse = await generateAiResponse(promptText, (chunk) => {
-          setPrompterText(chunk);
-        });
+        // Chronological conversation history from the active session
+        const conversationTurns = [...historyRef.current]
+          .reverse()
+          .map((item) => ({
+            prompt: item.prompt,
+            response: item.response,
+          }));
 
-        // Add to history
+        const fullResponse = await generateAiResponse(
+          promptText,
+          (chunk) => {
+            setPrompterText(chunk);
+          },
+          conversationTurns
+        );
+
+        // Add to session history
         const newMsg: AiMessage = {
           id: Date.now().toString(),
           timestamp: Date.now(),
@@ -228,7 +255,12 @@ export function App() {
           setCurrentPrompt(msg.prompt);
           setPrompterText(msg.response);
         }}
-        onClearHistory={() => setHistory([])}
+        onClearHistory={() => {
+          setHistory([]);
+          try {
+            sessionStorage.removeItem(SESSION_HISTORY_KEY);
+          } catch {}
+        }}
       />
     </div>
   );

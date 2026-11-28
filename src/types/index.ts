@@ -43,6 +43,11 @@ export interface AiMessage {
   isStreaming?: boolean;
 }
 
+export interface ConversationTurn {
+  prompt: string;
+  response: string;
+}
+
 export interface PresetTheme {
   name: string;
   description: string;
