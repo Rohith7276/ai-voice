@@ -3,6 +3,8 @@
  * Extracted from c:\Users\Rohith\resume (3).pdf
  */
 
+import { TEMPORARY_PROJECTS } from './temporaryProjects';
+
 export const RESUME_PROFILE = {
   name: 'Rohith HP',
   location: 'Bangalore, Karnataka',
@@ -10,7 +12,7 @@ export const RESUME_PROFILE = {
   title: 'Software Developer & AI/Full-Stack Engineer',
   summary:
     'Software Developer experienced in building AI-powered and full-stack applications using React, Node.js, and REST APIs. Developed LLM-integrated solutions with Retrieval-Augmented Generation (RAG), semantic retrieval, and intelligent document processing while building scalable backend systems with Redis, Docker, and Socket.io.',
-  
+
   skills: {
     languages: 'JavaScript, C++, SQL',
     frontend: 'React.js, Next.js, HTML, CSS, Tailwind CSS, GSAP',
@@ -52,6 +54,12 @@ export const RESUME_PROFILE = {
         'Hybrid RAG pipeline with timestamp-aware retrieval and Redis cache-aside caching (45% API response time reduction).',
       ],
     },
+    // Temporary projects (remove TEMPORARY_PROJECTS spread to delete later)
+    ...TEMPORARY_PROJECTS.map(({ name, stack, highlights }) => ({
+      name,
+      stack,
+      highlights,
+    })),
   ],
 
   achievements: [

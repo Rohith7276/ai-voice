@@ -5,6 +5,7 @@
  */
 
 import { RESUME_PROFILE } from '../constants/resumeData';
+import { TEMPORARY_PROJECTS } from '../constants/temporaryProjects';
 import type { ConversationTurn } from '../types';
 
 export type { ConversationTurn };
@@ -109,9 +110,17 @@ Your Complete Verified Background:
      ${RESUME_PROFILE.experience[1].highlights.join(' ')}
 
 - Major Projects:
-  * ${RESUME_PROFILE.projects[0].name} (Tech Stack: ${RESUME_PROFILE.projects[0].stack}):
-     ${RESUME_PROFILE.projects[0].highlights.join(' ')}
-
+${RESUME_PROFILE.projects
+  .map(
+    (proj) =>
+      `  * ${proj.name} (Tech Stack: ${proj.stack}):\n     ${proj.highlights.join(' ')}`
+  )
+  .join('\n')}
+${
+  TEMPORARY_PROJECTS.length > 0
+    ? `\n- Detailed Additional Project Knowledge Base (Answer every architectural, SQL, RLS, Edge Function, bug-fix, tradeoff, verification, and endpoint question using this exact specification):\n${TEMPORARY_PROJECTS.map((p) => p.detailedContext).join('\n\n')}\n`
+    : ''
+}
 - Competitive Coding & Hackathons:
   ${RESUME_PROFILE.achievements.join(' ')}
 
@@ -157,6 +166,14 @@ function getSimulatedResponse(
     if (lastContext.includes('rapid chat') || lastContext.includes('rag')) {
       return `In Rapid Chat, our primary engineering challenge was enabling timestamp-aware contextual retrieval over long multi-participant video meetings. To solve this, I designed a hybrid semantic chunking pipeline combined with Redis cache-aside caching for repeated vector queries, reducing end-to-end response latency by 45%.`;
     }
+    if (
+      lastContext.includes('community library') ||
+      lastContext.includes('supabase') ||
+      lastContext.includes('reservation') ||
+      lastContext.includes('popular-books')
+    ) {
+      return `In the Community Library Supabase assignment, two subtle challenges stood out. First was a silent RLS lockout on books combined with missing default SELECT privileges for anon on public schema tables in Supabase (default ACL only granted TRUNCATE, REFERENCES, TRIGGER, MAINTAIN), which made the verification block pass as the postgres table owner while external anon requests failed with permission denied until explicit policies and GRANT SELECT were added. Second was preventing race conditions during concurrent book returns in migration_002.sql, which I solved by locking the oldest open reservation using FOR UPDATE SKIP LOCKED inside the AFTER UPDATE trigger.`;
+    }
     return `One of the most significant engineering challenges I tackled was building Rapid Chat's hybrid RAG pipeline with timestamp-aware chunking and WebRTC video streaming, where balancing query latency and retrieval accuracy required architecting Redis cache-aside invalidation and optimized vector chunking.`;
   }
 
@@ -172,6 +189,25 @@ function getSimulatedResponse(
     if (lastContext.includes('rapid chat') || lastContext.includes('rag')) {
       return `Going deeper into Rapid Chat: the collaboration architecture supports 20+ concurrent WebRTC peers with Socket.io signaling. The RAG system parses live transcripts and shared documents, storing vector embeddings so team members can query past meeting decisions instantaneously during live calls.`;
     }
+    if (
+      lastContext.includes('community library') ||
+      lastContext.includes('supabase')
+    ) {
+      return `Expanding on Community Library: Part 3 implements a Deno Edge Function popular-books deployed with verify_jwt = false that uses SUPABASE_SERVICE_ROLE_KEY server-side to aggregate borrow counts across RLS-protected loans rows, breaks ties alphabetically (yielding The Guide with 3 loans, then The White Tiger and Train to Pakistan tied at 2), and Part 4 provides a zero-dependency file:// compatible index.html using textContent to prevent XSS.`;
+    }
+  }
+
+  if (
+    p.includes('community library') ||
+    p.includes('supabase') ||
+    p.includes('migration_002') ||
+    p.includes('migration_broken') ||
+    p.includes('popular-books') ||
+    p.includes('popular books') ||
+    p.includes('reservation') ||
+    p.includes('rls')
+  ) {
+    return `For the Community Library Supabase Full-Stack Assignment, I debugged and built a complete PostgreSQL, PostgREST, Deno Edge Function, and standalone frontend system hosted on project ref pppcglpxlywewqhhmxtb. In Part 1 (migration.sql), I fixed three bugs in migration_broken.sql: moving books creation before loans, fixing the ratng typo to rating, and resolving a silent RLS lockout plus Supabase default ACL issue where postgres default privileges omitted SELECT grants to anon and authenticated. In Part 2 (migration_002.sql), I built the reservations queue with timestamptz FIFO ordering, a partial unique index uq_reservations_open_member_book preventing duplicate active reservations, a BEFORE INSERT trigger requiring an active loan, and an AFTER UPDATE trigger using FOR UPDATE SKIP LOCKED to notify the next member on book return. In Part 3, I deployed the popular-books Deno Edge Function with verify_jwt = false using service_role to aggregate private loan counts and return top 3 books with alphabetical tie-breaking. Finally, Part 4 provides a zero-dependency standalone index.html rendering live catalog and popular books safely with textContent.`;
   }
 
   if (p.includes('about yourself') || p.includes('who are you') || p.includes('introduce')) {
@@ -182,8 +218,12 @@ function getSimulatedResponse(
     return `My technical skill set spans full-stack engineering, real-time distributed systems, and AI integration. For programming languages, I work with JavaScript, C++, and SQL. On the frontend, I develop responsive, production-grade applications using React.js, Next.js, HTML5, CSS3, Tailwind CSS, and GSAP. On the backend, I architect scalable microservices using Node.js, Express.js, Socket.io, and WebRTC for live peer-to-peer streaming. My database expertise includes PostgreSQL, MongoDB, and MySQL, complemented by Redis for distributed rate-limiting and cache-aside caching strategies. Furthermore, my DevOps and developer workflow includes Docker, Git, AWS services like S3 presigned URLs and SES, BullMQ for distributed job queues, and vector embeddings for Retrieval-Augmented Generation.`;
   }
 
-  if (p.includes('rapid chat') || p.includes('project') || p.includes('rag')) {
+  if (p.includes('rapid chat') || p.includes('rag')) {
     return `My flagship project is Rapid Chat, a scalable real-time collaboration platform engineered with React, Node.js, Express, MongoDB, Redis, Docker, Socket.io, and WebRTC. The cornerstone of the platform is an advanced hybrid Retrieval-Augmented Generation (RAG) pipeline that incorporates vector embeddings, semantic chunking, and timestamp-aware contextual retrieval, enabling users to perform natural language queries over live transcripts, shared PDFs, and video stream records. To support high-concurrency collaboration, I deployed WebRTC and Socket.io to facilitate multi-user video calls for 20+ concurrent participants, and architected the backend using the MVC pattern with Redis cache-aside caching and TTL-based invalidation, reducing API response times by 45% and drastically cutting redundant LLM compute costs.`;
+  }
+
+  if (p.includes('project')) {
+    return `I have built full-stack and AI projects spanning real-time collaboration and serverless backend systems. My flagship project is Rapid Chat, engineered with React, Node.js, Redis, WebRTC, and a hybrid RAG pipeline that reduced API latency by 45% and supports 20+ concurrent video call participants. I also built the Community Library Supabase full-stack system on project ref pppcglpxlywewqhhmxtb, where I debugged broken SQL migrations and silent RLS/ACL lockouts, designed a FIFO reservations queue using partial unique indexes and FOR UPDATE SKIP LOCKED triggers, deployed a Deno Edge Function (popular-books) using service_role for private loan aggregation, and created a zero-dependency XSS-safe HTML catalogue client.`;
   }
 
   if (p.includes('zyvora') || p.includes('experience') || p.includes('work')) {
